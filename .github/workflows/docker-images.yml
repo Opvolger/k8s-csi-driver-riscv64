@@ -58,6 +58,7 @@ jobs:
           - docker_external_snapshotter
           - docker_cert_manager
           - docker_cert_manager_webhook_transip
+          - docker_metallb
     name: ${{ matrix.target }}
     steps:
       # normally takes 1-3 minutes. A hanging runner once got stuck here for 46 minutes (until it lost

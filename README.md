@@ -4,7 +4,7 @@ I wanted to install a CSI provider on my k0s riscv64 cluster. This wasn't possib
 
 Ultimately, I opted to run my cluster with an SMB share and didn't test the ISCSI.
 
-Besides the CSI drivers this repo also builds riscv64 images of [cert-manager](https://github.com/cert-manager/cert-manager) (`cert-manager-controller`, `cert-manager-cainjector`, `cert-manager-webhook`, `cert-manager-acmesolver` and `cert-manager-startupapicheck`) and of the [TransIP DNS01 webhook](https://github.com/demeesterdev/cert-manager-webhook-transip) (`cert-manager-webhook-transip`).
+Besides the CSI drivers this repo also builds riscv64 images of [cert-manager](https://github.com/cert-manager/cert-manager) (`cert-manager-controller`, `cert-manager-cainjector`, `cert-manager-webhook`, `cert-manager-acmesolver` and `cert-manager-startupapicheck`) , of the [TransIP DNS01 webhook](https://github.com/demeesterdev/cert-manager-webhook-transip) (`cert-manager-webhook-transip`) and of [MetalLB](https://github.com/metallb/metallb) (`metallb-controller` and `metallb-speaker`).
 
 ## Pull Requests
 
@@ -36,6 +36,7 @@ The images are rebuilt every Monday by the GitHub pipeline, always from the newe
 - `iscsiplugin`: `canary`
 - `cert-manager-controller`, `cert-manager-cainjector`, `cert-manager-webhook`, `cert-manager-acmesolver` and `cert-manager-startupapicheck`: the newest release tag of cert-manager (e.g. `v1.21.2`); use the same version for the helm chart `--version`
 - `cert-manager-webhook-transip`: the newest release tag (e.g. `v0.1.4`), also pushed without `v` (e.g. `0.1.4`)
+- `metallb-controller` and `metallb-speaker`: the newest release tag of metallb (e.g. `v0.16.2`); use the same version (without `v`) for the helm chart `--version`
 
 To build a fixed branch, override its variable, example:
 
@@ -43,11 +44,12 @@ To build a fixed branch, override its variable, example:
 make docker_csi_resizer CSI_RESIZER_BRANCH=release-2.2
 ```
 
-cert-manager and cert-manager-webhook-transip are built from a release tag instead of a branch, example:
+cert-manager, cert-manager-webhook-transip and metallb are built from a release tag instead of a branch, example:
 
 ```bash
 make docker_cert_manager CERT_MANAGER_TAG=v1.20.0
 make docker_cert_manager_webhook_transip CERT_MANAGER_WEBHOOK_TRANSIP_TAG=v0.1.3
+make docker_metallb METALLB_TAG=v0.16.1
 ```
 
 To build only some of the cert-manager images, set `CERT_MANAGER_BINS`, example:
@@ -229,6 +231,30 @@ helm install cert-manager-webhook-transip cert-manager-webhook-transip/cert-mana
 ```
 
 See [cert-manager-webhook-transip](https://github.com/demeesterdev/cert-manager-webhook-transip#issuer) for the `ClusterIssuer` and the TransIP credentials secret.
+
+## Deploy MetalLB
+
+values.yaml (only L2 mode: there are no riscv64 images of FRR and frr-k8s, needed for BGP):
+
+```yaml
+controller:
+  image:
+    repository: opvolger/metallb-controller
+    tag: v0.16.2
+speaker:
+  frr:
+    enabled: false
+  image:
+    repository: opvolger/metallb-speaker
+    tag: v0.16.2
+frrk8s:
+  enabled: false
+```
+
+```bash
+helm repo add metallb https://metallb.github.io/metallb
+helm install metallb metallb/metallb --namespace metallb-system --create-namespace --version 0.16.2 --values values.yaml
+```
 
 ## Deploy CSI ISCSI
 
