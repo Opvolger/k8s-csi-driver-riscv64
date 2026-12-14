@@ -72,13 +72,6 @@ CERT_MANAGER_WEBHOOK_TRANSIP_REPO ?= https://github.com/demeesterdev/cert-manage
 CERT_MANAGER_WEBHOOK_TRANSIP_PATCHES ?= patches/cert-manager-webhook-transip
 CERT_MANAGER_WEBHOOK_TRANSIP_PLATFORMS ?= linux/amd64,linux/arm64,linux/riscv64
 
-# metallb-controller and metallb-speaker (pure go, cross compiled in the upstream Dockerfiles)
-METALLB_TAG ?= $(call latest_release_tag,$(METALLB_REPO))
-METALLB_REPO ?= https://github.com/metallb/metallb.git
-METALLB_PATCHES ?= patches/metallb
-METALLB_IMAGES ?= controller speaker
-METALLB_PLATFORMS ?= linux/amd64,linux/arm64,linux/riscv64
-
 DOCKER_REGISTRY_NAME ?= opvolger
 # CI (set to true by GitHub Actions) makes the smb and nfs Makefiles use e2e-<commit> image tags
 unexport CI
@@ -121,7 +114,7 @@ docker_images: docker_release
 binfmt:
 	docker run --privileged --rm tonistiigi/binfmt --install all
 
-docker_images_parallel: docker_csi_node_driver_registrar docker_csi_driver_iscsi docker_livenessprobe docker_csi_driver_smb docker_csi_provisioner docker_csi_resizer docker_csi_driver_nfs docker_external_snapshotter docker_cert_manager docker_cert_manager_webhook_transip docker_metallb
+docker_images_parallel: docker_csi_node_driver_registrar docker_csi_driver_iscsi docker_livenessprobe docker_csi_driver_smb docker_csi_provisioner docker_csi_resizer docker_csi_driver_nfs docker_external_snapshotter docker_cert_manager docker_cert_manager_webhook_transip
 
 # the debian-base build runs commands in the image of every platform, so it needs qemu (binfmt)
 docker_release: binfmt
@@ -198,18 +191,4 @@ docker_cert_manager_webhook_transip:
 	tag=${$@_BRANCH}; image=$(DOCKER_REGISTRY_NAME)/cert-manager-webhook-transip; \
 	docker buildx build --builder ${$@_BUILDER} --push --platform $(CERT_MANAGER_WEBHOOK_TRANSIP_PLATFORMS) \
 		-t $$image:$$tag -t $$image:$${tag#v} $(BUILD_ROOT)/${$@_DIR}
-	docker buildx rm ${$@_BUILDER}
-
-# image tag is the git tag (e.g. v0.16.2), images: metallb-controller and metallb-speaker
-docker_metallb:
-	@$(call checkout_code_add_patches,metallb,${METALLB_REPO},${METALLB_TAG},${METALLB_PATCHES})
-	docker buildx rm ${$@_BUILDER} || true
-	docker buildx create --name ${$@_BUILDER}
-	tag=${$@_BRANCH}; commit=$$(git -C $(BUILD_ROOT)/${$@_DIR} rev-parse HEAD); \
-	for image in $(METALLB_IMAGES); do \
-		docker buildx build --builder ${$@_BUILDER} --push --platform $(METALLB_PLATFORMS) \
-			--build-arg GIT_COMMIT=$$commit --build-arg GIT_BRANCH=$$tag \
-			-t $(DOCKER_REGISTRY_NAME)/metallb-$$image:$$tag \
-			-f $(BUILD_ROOT)/${$@_DIR}/$$image/Dockerfile $(BUILD_ROOT)/${$@_DIR} || exit 1; \
-	done
 	docker buildx rm ${$@_BUILDER}
