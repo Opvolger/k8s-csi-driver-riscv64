@@ -87,4 +87,8 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and push ${{ matrix.target }}
+        # setup-go writes GOTOOLCHAIN=local to $GITHUB_ENV (overrides the workflow env),
+        # a step env wins over that, so go can download the version upstream needs (e.g. cert-manager v1.22 needs go 1.27).
+        env:
+          GOTOOLCHAIN: auto
         run: make binfmt ${{ matrix.target }}
